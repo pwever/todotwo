@@ -35,29 +35,40 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(() => cleanup());
 
 describe('postpone', () => {
-  it('hover shows preset chips; Tomorrow postpones', async () => {
-    vi.mocked(api.postpone).mockResolvedValue(task());
-    const { row, onChanged } = setup();
+  it('hovering a row changes nothing in its layout', () => {
+    const { row } = setup();
+    const before = row.innerHTML;
     fireEvent.mouseEnter(row);
-    expect(screen.getByRole('button', { name: 'Tonight' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Tomorrow' }));
+    expect(row.innerHTML).toBe(before);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('the postpone button opens a menu; Tomorrow postpones', async () => {
+    vi.mocked(api.postpone).mockResolvedValue(task());
+    const { onChanged } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Postpone “Water the plants”' }));
+    expect(screen.getByRole('menu', { name: 'Postpone to' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: /^Tonight/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Tomorrow/ }));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(api.postpone).toHaveBeenCalledWith(5, 'tomorrow');
   });
 
-  it('P on the focused row shows chips', () => {
+  it('P on the focused row opens the menu; Escape closes it', () => {
     const { row } = setup();
     row.focus();
     fireEvent.keyDown(row, { key: 'p' });
-    expect(screen.getByRole('button', { name: 'Next week' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: /^Next week/ })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('Type… previews and postpones by text', async () => {
     vi.mocked(api.postpone).mockResolvedValue(task());
-    const { row } = setup();
-    fireEvent.mouseEnter(row);
-    fireEvent.click(screen.getByRole('button', { name: 'Type…' }));
-    const input = screen.getByLabelText('Postpone to') as HTMLInputElement;
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Postpone “Water the plants”' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Type…' }));
+    const input = screen.getByLabelText('Type when') as HTMLInputElement;
     fireEvent.input(input, { target: { value: 'friday 5:30pm' } });
     expect(screen.getByText('→ Fri Dec 18, 5:30 PM')).toBeTruthy();
     fireEvent.submit(input.form!);

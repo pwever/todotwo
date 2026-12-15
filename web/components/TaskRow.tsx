@@ -7,7 +7,7 @@ import * as api from '../api';
 import { AppContext } from '../context';
 import { Avatar } from './Avatar';
 import { Tag } from './Tag';
-import { PostponeChips } from './PostponeChips';
+import { PostponeMenu } from './PostponeMenu';
 import { PostponeSheet } from './PostponeSheet';
 import { showToast } from './Toast';
 import type { RowCommand } from './KeyboardNav';
@@ -29,8 +29,7 @@ export type RowProps = {
 export function TaskRow({ task, now, tz, onChanged, children, hideDue }: RowProps) {
   const ctx = useContext(AppContext);
   const presets: PresetId[] = ctx.presets ?? availablePresets(now, tz);
-  const [hover, setHover] = useState(false);
-  const [chips, setChips] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState(task.rawInput);
   const [sheet, setSheet] = useState(false);
@@ -48,11 +47,17 @@ export function TaskRow({ task, now, tz, onChanged, children, hideDue }: RowProp
       if (err instanceof api.ApiError && err.status === 404) showToast('That task was already removed');
       else showToast('Something went wrong. Try again.');
     } finally {
-      setChips(false); setSheet(false); setGiving(false); setDx(0);
+      setMenu(false); setSheet(false); setGiving(false); setDx(0);
       onChanged();
     }
   }
 
+  // Phones get the full sheet; wider screens get a small popover.
+  function openPostpone() {
+    const phone = typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 640px)').matches;
+    if (phone) setSheet(true); else setMenu(true);
+  }
+  const closeMenu = () => { setMenu(false); ref.current?.focus(); };
   const doPostpone = (to: PresetId | { text: string }) => run(() => api.postpone(task.id, to));
   const doDone = () =>
     run(() => api.done(task.id), () => showToast(`Done: ${task.title}`, { label: 'Undo', run: () => run(() => api.undone(task.id)) }));
@@ -69,7 +74,7 @@ export function TaskRow({ task, now, tz, onChanged, children, hideDue }: RowProp
     if (!el) return;
     const on = (e: Event) => {
       const cmd = (e as CustomEvent<RowCommand>).detail;
-      if (cmd === 'postpone') setChips(true);
+      if (cmd === 'postpone') openPostpone();
       if (cmd === 'done') doDone();
       if (cmd === 'edit') { setEditText(task.rawInput); setEditing(true); }
     };
@@ -98,13 +103,12 @@ export function TaskRow({ task, now, tz, onChanged, children, hideDue }: RowProp
     else setDx(-dx > SWIPE_OPEN ? -ACTIONS_W : 0);
   };
 
-  const showChips = (hover || chips) && !editing && !task.doneAt;
+  const canPostpone = !editing && !task.doneAt;
   const nudge = task.postponeCount >= 6 && !task.doneAt;
 
   return (
     <li
-      ref={ref} class="row" tabIndex={0} data-task-id={task.id}
-      onMouseEnter={() => setHover(true)} onMouseLeave={() => { setHover(false); }}
+      ref={ref} class={`row ${dx !== 0 ? 'swiping' : ''} ${menu ? 'menu-open' : ''}`} tabIndex={0} data-task-id={task.id}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
       style={{ touchAction: 'pan-y' }}
     >
@@ -144,17 +148,23 @@ export function TaskRow({ task, now, tz, onChanged, children, hideDue }: RowProp
           )}
           {children}
         </div>
-        {showChips ? (
-          <PostponeChips presets={presets} now={now} tz={tz} onPick={doPostpone} />
-        ) : (
-          <div class="row-meta">
-            {task.recur && <span class="muted small" title="Repeats">↻</span>}
-            {task.postponeCount >= 3 && <span class="muted small" title="Times postponed">↷ {task.postponeCount}×</span>}
-            {task.tags.map((g) => <Tag key={g.id} tag={g} />)}
-            {!hideDue && due.text && <span class={`due ${due.late ? 'late' : ''}`}>{due.text}</span>}
-            {task.assignee ? <Avatar person={task.assignee} /> : <span class="avatar-space" />}
-          </div>
-        )}
+        <div class="row-meta">
+          {task.recur && <span class="muted small" title="Repeats">↻</span>}
+          {task.postponeCount >= 3 && <span class="muted small" title="Times postponed">↷ {task.postponeCount}×</span>}
+          {task.tags.map((g) => <Tag key={g.id} tag={g} />)}
+          {!hideDue && due.text && <span class={`due ${due.late ? 'late' : ''}`}>{due.text}</span>}
+          {task.assignee ? <Avatar person={task.assignee} /> : <span class="avatar-space" />}
+          {canPostpone ? (
+            <button type="button" class={`pp-btn ${menu ? 'open' : ''}`} aria-label={`Postpone “${task.title}”`}
+              aria-haspopup="menu" aria-expanded={menu} title="Postpone (P)"
+              onClick={() => (menu ? closeMenu() : openPostpone())}>
+              <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="10" cy="10" r="7" /><path d="M10 6v4l2.5 1.5" />
+              </svg>
+            </button>
+          ) : <span class="pp-space" />}
+        </div>
+        {menu && <PostponeMenu presets={presets} now={now} tz={tz} onPick={doPostpone} onClose={closeMenu} />}
       </div>
       {sheet && (
         <PostponeSheet task={task} presets={presets} now={now} tz={tz} onPick={doPostpone} onDrop={doDrop}
