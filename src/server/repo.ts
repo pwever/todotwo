@@ -122,7 +122,7 @@ export function setAssignee(db: DB, id: number, personId: number | null): Task |
 
 export function postponeTask(db: DB, id: number, to: Date | null): Task | null {
   const r = db
-    .prepare('UPDATE tasks SET due_at = ?, all_day = 0, postpone_count = postpone_count + 1, updated_at = ? WHERE id = ? AND done_at IS NULL')
+    .prepare('UPDATE tasks SET due_at = ?, all_day = 0, postpone_count = postpone_count + (CASE WHEN due_at IS NULL THEN 0 ELSE 1 END), updated_at = ? WHERE id = ? AND done_at IS NULL')
     .run(to ? to.toISOString() : null, new Date().toISOString(), id);
   return r.changes ? getTask(db, id) : null;
 }

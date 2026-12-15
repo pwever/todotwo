@@ -5,6 +5,10 @@ import * as api from './api';
 import { EntryField } from './components/EntryField';
 import { PeopleFilter } from './components/PeopleFilter';
 import { NowView } from './views/Now';
+import { UpcomingView } from './views/Upcoming';
+import { SomedayView } from './views/Someday';
+import { DoneView } from './views/Done';
+import { SettingsView } from './views/Settings';
 import { Login } from './views/Login';
 import { KeyboardNav } from './components/KeyboardNav';
 import { ToastHost } from './components/Toast';
@@ -85,6 +89,10 @@ export function App() {
           <EntryField people={people} now={now} tz={tz} onAdded={refresh} inputRef={entryRef} />
         )}
         {route === 'now' && <NowView tasks={tasks} hidden={hidden} now={now} tz={tz} onChanged={refresh} />}
+        {route === 'upcoming' && <UpcomingView tasks={tasks} now={now} tz={tz} onChanged={refresh} />}
+        {route === 'someday' && <SomedayView tasks={tasks} now={now} tz={tz} onChanged={refresh} />}
+        {route === 'done' && <DoneView tasks={tasks} now={now} tz={tz} onChanged={refresh} />}
+        {route === 'settings' && <SettingsView people={people} onChanged={refresh} />}
       </main>
     </div>
     </AppContext.Provider>

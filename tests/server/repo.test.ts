@@ -101,3 +101,11 @@ describe('views', () => {
     expect(listView(db, 'done', { now, tz }).map((t) => t.id)).toEqual([b.id, a.id]);
   });
 });
+
+describe('giving a date', () => {
+  it('dating an undated task does not count as a postpone', () => {
+    const { task } = repo.createTask(db, 'Someday thing', now, tz);
+    expect(repo.postponeTask(db, task.id, new Date('2026-12-16T17:00:00Z'))!.postponeCount).toBe(0);
+    expect(repo.postponeTask(db, task.id, new Date('2026-12-17T17:00:00Z'))!.postponeCount).toBe(1);
+  });
+});
