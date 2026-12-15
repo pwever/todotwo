@@ -76,8 +76,8 @@ export function App() {
         <nav class="tabs" aria-label="Views">
           {VIEWS.map((v) => (
             <a key={v.id} href={`#/${v.id}`} class={route === v.id ? 'on' : ''} aria-current={route === v.id ? 'page' : undefined}>
-              {v.label}{v.id === 'now' && count !== null ? <span class="count"> {count}</span> : null}
-              {v.id === 'someday' && hidden.someday ? <span class="count"> {hidden.someday}</span> : null}
+              {v.label}{v.id === 'now' && count !== null ? <span class="count">{count}</span> : null}
+              {v.id === 'someday' && hidden.someday ? <span class="count">{hidden.someday}</span> : null}
             </a>
           ))}
           <a href="#/settings" class={route === 'settings' ? 'on' : ''}>People</a>
