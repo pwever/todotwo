@@ -1,0 +1,21 @@
+# TodoTwo on any Docker host: a Mac with Docker Desktop, a Raspberry Pi, a server.
+#   cp .env.example .env   # then set HOUSEHOLD_PASSCODE and SESSION_SECRET
+#   docker compose up -d
+services:
+  todotwo:
+    image: ghcr.io/pwever/todotwo:latest
+    build: .            # `docker compose up -d --build` builds locally instead of pulling
+    container_name: todotwo
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_PATH: /data/todotwo.db
+      # Plain http on your home network needs this off; set it to "true" behind HTTPS.
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    ports:
+      - "8080:8080"
+    volumes:
+      - todotwo_data:/data
+
+volumes:
+  todotwo_data:

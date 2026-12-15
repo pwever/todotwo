@@ -4,3 +4,7 @@ data
 .superpowers
 .git
 .env
+tests
+docs
+*.md
+.github
