@@ -25,6 +25,7 @@ a { color: var(--accent); }
 .pill .dot { width: 8px; height: 8px; border-radius: 999px; }
 .pill.on .dot { background: #fff !important; }
 
+main > .entry { margin-bottom: 24px; }
 .entry { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 16px 12px; }
 .entry:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(37, 87, 214, 0.10); }
 .entry-field { position: relative; display: flex; align-items: center; gap: 8px; }
@@ -120,6 +121,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font: i
   .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--card); border-top: 1px solid var(--line); justify-content: space-around; padding: 6px 0 calc(8px + env(safe-area-inset-bottom)); margin: 0; }
   .tabs a { font-size: 12px; min-height: 44px; }
   .tabs a.on { border-color: transparent; background: none; }
+  main > .entry { margin-bottom: 0; }
   .entry { position: fixed; left: 0; right: 0; bottom: calc(58px + env(safe-area-inset-bottom)); z-index: 29; border-radius: 0; border-width: 1px 0 0; padding: 10px 12px; }
   .entry:focus-within { box-shadow: none; }
   .entry-mirror, .entry-input { font-size: 16px; line-height: 26px; }
