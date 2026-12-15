@@ -6,6 +6,10 @@ import { EntryField } from './components/EntryField';
 import { PeopleFilter } from './components/PeopleFilter';
 import { NowView } from './views/Now';
 import { Login } from './views/Login';
+import { KeyboardNav } from './components/KeyboardNav';
+import { ToastHost } from './components/Toast';
+import { AppContext } from './context';
+import type { PresetId } from '../src/shared/presets';
 
 const VIEWS: { id: ViewName; label: string }[] = [
   { id: 'now', label: 'Now' }, { id: 'upcoming', label: 'Upcoming' }, { id: 'someday', label: 'Someday' }, { id: 'done', label: 'Done' },
@@ -20,6 +24,7 @@ export function App() {
   const [authed, setAuthed] = useState(true);
   const [route, setRoute] = useState(viewFromHash());
   const [tz, setTz] = useState(DEFAULT_TZ);
+  const [presets, setPresets] = useState<PresetId[] | null>(null);
   const [personId, setPersonId] = useState<number | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -46,7 +51,7 @@ export function App() {
     } catch { /* 401 handled globally; keep last data otherwise */ }
   }, [authed, route, personId]);
 
-  useEffect(() => { if (authed) api.getConfig().then((c) => setTz(c.tz)).catch(() => {}); }, [authed]);
+  useEffect(() => { if (authed) api.getConfig().then((c) => { setTz(c.tz); setPresets(c.presets); }).catch(() => {}); }, [authed]);
   useEffect(() => {
     refresh();
     const id = setInterval(refresh, 30000);
@@ -58,7 +63,10 @@ export function App() {
 
   const count = route === 'now' ? tasks.length : null;
   return (
+    <AppContext.Provider value={{ people, presets }}>
     <div class="shell">
+      <KeyboardNav />
+      <ToastHost />
       <header class="top">
         <div class="brand">TodoTwo</div>
         <nav class="tabs" aria-label="Views">
@@ -79,5 +87,6 @@ export function App() {
         {route === 'now' && <NowView tasks={tasks} hidden={hidden} now={now} tz={tz} onChanged={refresh} />}
       </main>
     </div>
+    </AppContext.Provider>
   );
 }
