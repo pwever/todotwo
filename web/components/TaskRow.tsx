@@ -151,9 +151,15 @@ export function TaskRow({ task, now, tz, onChanged, children, hideDue }: RowProp
         <div class="row-meta">
           {task.recur && <span class="muted small" title="Repeats">↻</span>}
           {task.postponeCount >= 3 && <span class="muted small" title="Times postponed">↷ {task.postponeCount}×</span>}
-          {task.tags.map((g) => <Tag key={g.id} tag={g} />)}
+          {task.tags.map((g) => (
+            <button key={g.id} type="button" class="meta-link" aria-label={`Show only #${g.name}`} title={`Show only #${g.name}`}
+              onClick={() => ctx.filterTag?.(g.name)}><Tag tag={g} /></button>
+          ))}
           {!hideDue && due.text && <span class={`due ${due.late ? 'late' : ''}`}>{due.text}</span>}
-          {task.assignee ? <Avatar person={task.assignee} /> : <span class="avatar-space" />}
+          {task.assignee ? (
+            <button type="button" class="meta-link" aria-label={`Show only ${task.assignee.name}’s tasks`} title={`Show only ${task.assignee.name}’s tasks`}
+              onClick={() => task.assignee && ctx.filterPerson?.(task.assignee.id)}><Avatar person={task.assignee} /></button>
+          ) : <span class="avatar-space" />}
           {canPostpone ? (
             <button type="button" class={`pp-btn ${menu ? 'open' : ''}`} aria-label={`Postpone “${task.title}”`}
               aria-haspopup="menu" aria-expanded={menu} title="Postpone (P)"

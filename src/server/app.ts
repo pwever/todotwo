@@ -36,7 +36,8 @@ export function createApp(db: DB, cfg: AppConfig) {
     const view = (c.req.query('view') ?? 'now') as ViewName;
     if (!VIEWS.includes(view)) return c.json({ error: 'bad_view' }, 400);
     const p = c.req.query('person');
-    const opts = { now: now(), tz, personId: p ? Number(p) || undefined : undefined };
+    const tag = c.req.query('tag')?.trim().slice(0, 64);
+    const opts = { now: now(), tz, personId: p ? Number(p) || undefined : undefined, tag: tag || undefined };
     return c.json({ tasks: listView(db, view, opts), hidden: countHidden(db, opts) });
   });
 

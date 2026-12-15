@@ -2,8 +2,10 @@ import type { DB } from './db';
 import type { Task, ViewName } from '../shared/types';
 import { TASK_SELECT, hydrate } from './repo';
 
-export type ViewOpts = { now: Date; tz: string; personId?: number };
+export type ViewOpts = { now: Date; tz: string; personId?: number; tag?: string };
 const DAY = 86400000;
+const HAS_TAG = (idCol: string) =>
+  `EXISTS (SELECT 1 FROM task_tags tt JOIN tags g ON g.id = tt.tag_id WHERE tt.task_id = ${idCol} AND lower(g.name) = lower(?))`;
 
 export function listView(db: DB, view: ViewName, opts: ViewOpts): Task[] {
   const cutoff = new Date(opts.now.getTime() + DAY).toISOString();
@@ -37,14 +39,18 @@ export function listView(db: DB, view: ViewName, opts: ViewOpts): Task[] {
     where += ' AND t.assignee_id = ?';
     params.push(opts.personId);
   }
+  if (opts.tag) {
+    where += ` AND ${HAS_TAG('t.id')}`;
+    params.push(opts.tag);
+  }
   return hydrate(db, db.prepare(`${TASK_SELECT} WHERE ${where} ORDER BY ${order}`).all(...params) as never[]);
 }
 
 export function countHidden(db: DB, opts: ViewOpts): { upcomingWeek: number; someday: number } {
   const from = new Date(opts.now.getTime() + DAY).toISOString();
   const to = new Date(opts.now.getTime() + 7 * DAY).toISOString();
-  const person = opts.personId ? ' AND assignee_id = ?' : '';
-  const pp = opts.personId ? [opts.personId] : [];
+  const person = (opts.personId ? ' AND assignee_id = ?' : '') + (opts.tag ? ` AND ${HAS_TAG('tasks.id')}` : '');
+  const pp: unknown[] = [...(opts.personId ? [opts.personId] : []), ...(opts.tag ? [opts.tag] : [])];
   const up = db.prepare(`SELECT COUNT(*) AS n FROM tasks WHERE done_at IS NULL AND due_at >= ? AND due_at < ?${person}`).get(from, to, ...pp) as { n: number };
   const sd = db.prepare(`SELECT COUNT(*) AS n FROM tasks WHERE done_at IS NULL AND due_at IS NULL${person}`).get(...pp) as { n: number };
   return { upcomingWeek: up.n, someday: sd.n };

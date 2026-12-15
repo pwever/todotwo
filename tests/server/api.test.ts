@@ -99,6 +99,14 @@ describe('tasks', () => {
     expect((await r.json()).task.assignee.name).toBe('Jo');
     expect((await (await req(`/api/tasks?view=now&person=${jo.id}`)).json()).tasks).toHaveLength(1);
   });
+  it('tag filter narrows the list and the hidden counts', async () => {
+    for (const input of ['Book flights tonight #travel', 'Pack bags tonight #Travel', 'Pay bill tonight #finance', 'Renew passport #travel', 'Pick hotel in 3 days #travel'])
+      await req('/api/tasks', { method: 'POST', json: { input } });
+    const r = await (await req('/api/tasks?view=now&tag=travel')).json();
+    expect(r.tasks.map((t: { title: string }) => t.title).sort()).toEqual(['Book flights', 'Pack bags']);
+    expect(r.hidden).toEqual({ upcomingWeek: 1, someday: 1 });
+    expect((await (await req('/api/tasks?view=now&tag=nope')).json()).tasks).toHaveLength(0);
+  });
   it('bad view is 400', async () => {
     expect((await req('/api/tasks?view=weird')).status).toBe(400);
   });

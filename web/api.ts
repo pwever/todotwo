@@ -25,8 +25,10 @@ async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T>
 export type Hidden = { upcomingWeek: number; someday: number };
 export const login = (passcode: string) => call<null>('/api/login', 'POST', { passcode });
 export const getConfig = () => call<{ tz: string; presets: PresetId[] }>('/api/config');
-export const getTasks = (view: ViewName, personId?: number | null) =>
-  call<{ tasks: Task[]; hidden: Hidden }>(`/api/tasks?view=${view}${personId ? `&person=${personId}` : ''}`);
+export const getTasks = (view: ViewName, personId?: number | null, tag?: string | null) =>
+  call<{ tasks: Task[]; hidden: Hidden }>(
+    `/api/tasks?view=${view}${personId ? `&person=${personId}` : ''}${tag ? `&tag=${encodeURIComponent(tag)}` : ''}`,
+  );
 export const addTask = (input: string) => call<{ task: Task; unknownPerson: string | null }>('/api/tasks', 'POST', { input });
 export const patchTask = (id: number, patch: { input?: string; assigneeId?: number | null }) =>
   call<{ task: Task }>(`/api/tasks/${id}`, 'PATCH', patch).then((r) => r.task);

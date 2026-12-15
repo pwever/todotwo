@@ -84,9 +84,22 @@ describe('App person filter', () => {
     render(<App />);
     const sam = await screen.findByRole('button', { name: 'Sam' });
     fireEvent.click(sam);
-    await waitFor(() => expect(api.getTasks).toHaveBeenLastCalledWith('now', 7));
-    location.hash = '#/someday';
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
-    await waitFor(() => expect(api.getTasks).toHaveBeenLastCalledWith('someday', 7));
+    await waitFor(() => expect(api.getTasks).toHaveBeenLastCalledWith('now', 7, null));
+    expect(location.hash).toBe('#/now?person=7');
+    const someday = screen.getByRole('link', { name: /Someday/ }) as HTMLAnchorElement;
+    expect(someday.getAttribute('href')).toBe('#/someday?person=7');
+    location.hash = someday.getAttribute('href')!;
+    await waitFor(() => expect(api.getTasks).toHaveBeenLastCalledWith('someday', 7, null));
+  });
+  it('a tag filter from the URL shows a pill that clears it', async () => {
+    location.hash = '#/now?tag=travel';
+    vi.mocked(api.getTasks).mockResolvedValue({ tasks: [], hidden: { upcomingWeek: 0, someday: 0 } });
+    vi.mocked(api.getPeople).mockResolvedValue([]);
+    vi.mocked(api.getConfig).mockResolvedValue({ tz, presets: ['tomorrow'] });
+    render(<App />);
+    await waitFor(() => expect(api.getTasks).toHaveBeenLastCalledWith('now', null, 'travel'));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear #travel filter' }));
+    await waitFor(() => expect(api.getTasks).toHaveBeenLastCalledWith('now', null, null));
+    expect(location.hash).toBe('#/now');
   });
 });
