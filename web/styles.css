@@ -41,6 +41,11 @@ a { color: var(--accent); }
 .entry-preview { color: var(--accent-ink); }
 kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font: inherit; font-size: 12px; }
 .entry-error { color: var(--late); font-size: 13px; margin: 0; }
+.entry-added { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #1E5B3E; background: #E7F3EC; border-radius: 8px; padding: 6px 10px; animation: entry-added-in 160ms ease-out; }
+.entry-added b { font-weight: 600; }
+.entry-added a { margin-left: auto; font-weight: 600; color: #1E5B3E; }
+@keyframes entry-added-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .entry-added { animation: none; } }
 .entry-note { font-size: 13px; color: var(--nudge-ink); }
 .linkish { background: none; border: none; padding: 0; color: inherit; text-decoration: underline; font-weight: 600; }
 

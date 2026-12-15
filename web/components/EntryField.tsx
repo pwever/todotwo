@@ -1,8 +1,20 @@
-import { useMemo, useRef, useState } from 'preact/hooks';
-import type { Person } from '../../src/shared/types';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { Person, Task } from '../../src/shared/types';
 import { parseEntry } from '../../src/shared/parse';
-import { previewParts } from '../format';
+import { formatWhen, previewParts } from '../format';
+import { buildHash, parseHash } from '../route';
 import * as api from '../api';
+
+type Added = { id: number; title: string; view: 'now' | 'upcoming' | 'someday'; when: string | null };
+const VIEW_LABEL = { now: 'Now', upcoming: 'Upcoming', someday: 'Someday' } as const;
+const DAY = 86400000;
+
+/** Which tab a new task shows up in, matching the server's views. */
+function landing(task: Pick<Task, 'id' | 'title' | 'dueAt' | 'allDay'>, now: Date, tz: string): Added {
+  if (!task.dueAt) return { id: task.id, title: task.title, view: 'someday', when: null };
+  const view = new Date(task.dueAt).getTime() < now.getTime() + DAY ? 'now' : 'upcoming';
+  return { id: task.id, title: task.title, view, when: formatWhen(task.dueAt, task.allDay, tz) };
+}
 
 const AVATAR_COLORS = ['#2557D6', '#246245', '#8A4B12', '#55338C', '#8A2C4A', '#1B1B18'];
 
@@ -13,6 +25,12 @@ export function EntryField({ people, now, tz, onAdded, inputRef }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [pendingPerson, setPendingPerson] = useState<{ name: string; taskId: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [added, setAdded] = useState<Added | null>(null);
+  useEffect(() => {
+    if (!added) return;
+    const id = setTimeout(() => setAdded((a) => (a?.id === added.id ? null : a)), 6000);
+    return () => clearTimeout(id);
+  }, [added]);
   const mirror = useRef<HTMLDivElement>(null);
   const parsed = useMemo(() => (value.trim() ? parseEntry(value, now, tz) : null), [value, now.getTime(), tz]);
 
@@ -40,6 +58,7 @@ export function EntryField({ people, now, tz, onAdded, inputRef }: Props) {
     try {
       const r = await api.addTask(value);
       setValue('');
+      setAdded(landing(r.task, now, tz));
       setPendingPerson(r.unknownPerson ? { name: r.unknownPerson, taskId: r.task.id } : null);
       onAdded();
     } catch (err) {
@@ -72,7 +91,7 @@ export function EntryField({ people, now, tz, onAdded, inputRef }: Props) {
           id="entry-input" ref={inputRef} class="entry-input" autocomplete="off" autocapitalize="sentences" enterkeyhint="done"
           placeholder="Add a task… try “call grandma sunday 4pm #family @Sam”"
           value={value}
-          onInput={(e) => { setValue((e.target as HTMLInputElement).value); setError(null); }}
+          onInput={(e) => { setValue((e.target as HTMLInputElement).value); setError(null); setAdded(null); }}
           onScroll={(e) => { if (mirror.current) mirror.current.scrollLeft = (e.target as HTMLInputElement).scrollLeft; }}
         />
         <button type="submit" class="entry-add" aria-label="Add task" disabled={busy}>
@@ -87,6 +106,17 @@ export function EntryField({ people, now, tz, onAdded, inputRef }: Props) {
         <span class="entry-hint"><kbd>Enter</kbd> to add</span>
       </div>
       {error && <div role="alert" class="entry-error">{error}</div>}
+      <div role="status" data-testid={added ? 'entry-added' : undefined} class={added ? 'entry-added' : 'sr-only'}>
+        {added && (
+          <>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
+            <span>Added “{added.title}” to <b>{VIEW_LABEL[added.view]}{added.when ? ` · ${added.when}` : ''}</b></span>
+            {parseHash(location.hash).view !== added.view && (
+              <a href={buildHash({ ...parseHash(location.hash), view: added.view })} onClick={() => setAdded(null)}>Show</a>
+            )}
+          </>
+        )}
+      </div>
       {pendingPerson && (
         <div class="entry-note">
           Nobody called {pendingPerson.name} yet.{' '}

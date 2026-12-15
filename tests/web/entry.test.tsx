@@ -20,6 +20,10 @@ afterEach(() => cleanup());
 
 const type = (el: HTMLElement, value: string) => fireEvent.input(el, { target: { value } });
 
+const added = (over: Record<string, unknown>) => ({
+  task: { id: 1, title: 'Book rental car', dueAt: null, allDay: false, ...over } as never, unknownPerson: null,
+});
+
 describe('EntryField', () => {
   it('shows tokens and a preview while typing', () => {
     render(<EntryField people={people} now={now} tz={tz} onAdded={() => {}} />);
@@ -64,5 +68,47 @@ describe('EntryField', () => {
     const btn = await screen.findByRole('button', { name: 'Add Mia?' });
     fireEvent.click(btn);
     await waitFor(() => expect(api.patchTask).toHaveBeenCalledWith(7, { assigneeId: 9 }));
+  });
+
+  describe('confirmation after adding', () => {
+    async function add(text: string) {
+      render(<EntryField people={people} now={now} tz={tz} onAdded={() => {}} />);
+      const input = screen.getByLabelText('New task') as HTMLInputElement;
+      type(input, text);
+      fireEvent.submit(input.form!);
+      return input;
+    }
+    it('says when a future task is due and offers to show Upcoming', async () => {
+      vi.mocked(api.addTask).mockResolvedValue(added({ dueAt: '2026-12-16T17:00:00.000Z' }));
+      location.hash = '#/now';
+      await add('Book rental car #germany #travel wednesday 9am');
+      const status = await screen.findByTestId('entry-added');
+      expect(status.getAttribute('role')).toBe('status');
+      expect(status.textContent).toContain('Added “Book rental car”');
+      expect(status.textContent).toContain('Upcoming · Wed Dec 16, 9 AM');
+      const link = screen.getByRole('link', { name: 'Show' }) as HTMLAnchorElement;
+      expect(link.getAttribute('href')).toBe('#/upcoming');
+    });
+    it('a task due within 24 hours lands in Now, with no link when already there', async () => {
+      vi.mocked(api.addTask).mockResolvedValue(added({ dueAt: '2026-12-15T04:00:00.000Z' }));
+      location.hash = '#/now';
+      await add('Book rental car tonight');
+      expect((await screen.findByTestId('entry-added')).textContent).toContain('Now · Mon Dec 14, 8 PM');
+      expect(screen.queryByRole('link', { name: 'Show' })).toBeNull();
+    });
+    it('an undated task goes to Someday', async () => {
+      vi.mocked(api.addTask).mockResolvedValue(added({}));
+      location.hash = '#/now';
+      await add('Book rental car');
+      expect((await screen.findByTestId('entry-added')).textContent).toContain('Someday');
+      expect(screen.getByRole('link', { name: 'Show' }).getAttribute('href')).toBe('#/someday');
+    });
+    it('goes away as soon as you type again', async () => {
+      vi.mocked(api.addTask).mockResolvedValue(added({}));
+      const input = await add('Book rental car');
+      await screen.findByTestId('entry-added');
+      type(input, 'n');
+      expect(screen.queryByTestId('entry-added')).toBeNull();
+    });
   });
 });
