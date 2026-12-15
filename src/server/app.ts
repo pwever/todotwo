@@ -21,7 +21,7 @@ export function createApp(db: DB, cfg: AppConfig) {
 
   app.get('/healthz', (c) => c.text('ok'));
   app.post('/api/login', loginHandler({ passcode: cfg.passcode, secret: cfg.secret, secure: cfg.secureCookie }));
-  app.use('/api/*', requireSession(cfg.secret));
+  app.use('/api/*', requireSession(cfg.secret, cfg.passcode));
 
   app.onError((err, c) => {
     if (err instanceof repo.EmptyTitleError) return c.json({ error: 'empty_title' }, 400);
@@ -61,13 +61,15 @@ export function createApp(db: DB, cfg: AppConfig) {
     if (!repo.getTask(db, tid)) return c.json({ error: 'not_found' }, 404);
     const b = await body<{ preset?: unknown; text?: unknown }>(c);
     let to: Date | null;
+    let allDay = false;
     if (isPresetId(b.preset)) to = presetTime(b.preset, now(), tz);
     else if (typeof b.text === 'string') {
       const p = parseEntry(b.text, now(), tz);
       if (!p.dueAt) return c.json({ error: 'unparsed' }, 400);
       to = new Date(p.dueAt);
+      allDay = p.allDay;
     } else return c.json({ error: 'bad_request' }, 400);
-    const task = repo.postponeTask(db, tid, to);
+    const task = repo.postponeTask(db, tid, to, allDay);
     return task ? c.json({ task }) : c.json({ error: 'not_found' }, 404);
   });
 

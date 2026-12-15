@@ -118,3 +118,12 @@ describe('people and config', () => {
     expect(await (await req('/api/config')).json()).toEqual({ tz, presets: ['tonight', 'tomorrow', 'weekend', 'nextWeek', 'month', 'someday'] });
   });
 });
+
+describe('review fixes', () => {
+  it('a typed all-day postpone stays all-day', async () => {
+    const { task } = await (await req('/api/tasks', { method: 'POST', json: { input: 'Mow lawn tonight' } })).json();
+    const r = await (await req(`/api/tasks/${task.id}/postpone`, { method: 'POST', json: { text: 'friday' } })).json();
+    expect(r.task.allDay).toBe(true);
+    expect(r.task.dueAt).toBe('2026-12-18T08:00:00.000Z');
+  });
+});

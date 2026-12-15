@@ -1,8 +1,9 @@
 import * as chrono from 'chrono-node';
 import type { Parsed, Token } from './types';
 import { DEFAULTS } from './defaults';
-import { atLocal, tzOffsetMinutes } from './time';
-import { parseRecur, firstOccurrence } from './recur';
+import { atLocal, localParts } from './time';
+import { presetTime } from './presets';
+import { parseRecur, firstOccurrence, anchorRule } from './recur';
 
 const TAG_RE = /(^|\s)#([\p{L}\p{N}_-]+)/gu;
 const PERSON_RE = /(^|\s)@(\p{L}[\p{L}\p{N}_-]*)/u;
@@ -24,12 +25,38 @@ function impliedTime(text: string): { h: number; m: number } | null {
   return null;
 }
 
-function parseTimeText(timeText: string, now: Date, offset: number): { h: number; m: number } | null {
+/**
+ * A Date whose *runtime-local* fields equal the household's wall clock at `now`.
+ * chrono reasons in runtime-local time, so this makes the browser (any time zone)
+ * and the server agree. Components read back from chrono are household wall-clock.
+ */
+function wallClockRef(now: Date, tz: string): Date {
+  const p = localParts(now, tz);
+  return new Date(p.y, p.mo - 1, p.d, p.h, p.mi, p.s);
+}
+
+function parseTimeText(timeText: string, ref: Date): { h: number; m: number } | null {
   const implied = impliedTime(timeText);
   if (implied) return implied;
-  const r = chrono.parse(timeText, { instant: now, timezone: offset })[0];
+  const r = chrono.parse(timeText, ref)[0];
   if (r && r.start.isCertain('hour')) return { h: r.start.get('hour') ?? 0, m: r.start.get('minute') ?? 0 };
   return null;
+}
+
+/**
+ * "at 5" has no am/pm. 1–6 means afternoon/evening. 7–11 means the next time that
+ * hour comes round (morning if still ahead today, else tonight). With an explicit day,
+ * 7–11 stays morning.
+ */
+function guessMeridiem(h: number, mi: number, day: [number, number, number] | null, now: Date, tz: string): Date {
+  if (day) return atLocal(day[0], day[1], day[2], h <= 6 ? h + 12 : h, mi, tz);
+  const p = localParts(now, tz);
+  const candidates = h <= 6 ? [[0, h + 12], [1, h + 12]] : [[0, h], [0, h + 12], [1, h]];
+  for (const [add, hh] of candidates) {
+    const t = atLocal(p.y, p.mo, p.d + add, hh, mi, tz);
+    if (t.getTime() > now.getTime()) return t;
+  }
+  return atLocal(p.y, p.mo, p.d + 1, h, mi, tz);
 }
 
 /** Parse one line of task entry. Text inside double quotes is never parsed. */
@@ -58,7 +85,7 @@ export function parseEntry(input: string, now: Date, tz: string): Parsed {
     assignee = pm[2];
   }
 
-  const offset = tzOffsetMinutes(now, tz);
+  const ref = wallClockRef(now, tz);
   let dueAt: Date | null = null;
   let allDay = false;
   let recur: Parsed['recur'] = null;
@@ -67,10 +94,11 @@ export function parseEntry(input: string, now: Date, tz: string): Parsed {
   if (rm) {
     recur = rm.rule;
     add('recur', rm.start, rm.end);
-    const t = (rm.timeText && parseTimeText(rm.timeText, now, offset)) || DEFAULTS.recurDefault;
+    const t = (rm.timeText && parseTimeText(rm.timeText, ref)) || DEFAULTS.recurDefault;
     dueAt = firstOccurrence(rm.rule, now, t.h, t.m, tz);
+    recur = anchorRule(rm.rule, dueAt, tz);
   } else {
-    const results = chrono.parse(work, { instant: now, timezone: offset }, { forwardDate: true });
+    const results = chrono.parse(work, ref, { forwardDate: true });
     const r = results[results.length - 1];
     if (r) {
       let start = r.index;
@@ -80,7 +108,10 @@ export function parseEntry(input: string, now: Date, tz: string): Parsed {
       const g = (k: Parameters<typeof r.start.get>[0]) => r.start.get(k) ?? 0;
       const [y, mo, d] = [g('year'), g('month'), g('day')];
       const implied = impliedTime(r.text);
-      if (r.start.isCertain('hour')) dueAt = atLocal(y, mo, d, g('hour'), g('minute'), tz);
+      if (/weekend/i.test(r.text)) dueAt = presetTime('weekend', now, tz);
+      else if (r.start.isCertain('hour') && !r.start.isCertain('meridiem') && g('hour') >= 1 && g('hour') <= 11)
+        dueAt = guessMeridiem(g('hour'), g('minute'), r.start.isCertain('day') ? [y, mo, d] : null, now, tz);
+      else if (r.start.isCertain('hour')) dueAt = atLocal(y, mo, d, g('hour'), g('minute'), tz);
       else if (implied) dueAt = atLocal(y, mo, d, implied.h, implied.m, tz);
       else if (/^in\s|from now/i.test(r.text)) dueAt = atLocal(y, mo, d, g('hour'), g('minute'), tz);
       else {

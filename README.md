@@ -24,7 +24,7 @@ npm test
 ```bash
 fly launch --no-deploy                 # pick an app name, keep the fly.toml
 fly volumes create todotwo_data --size 1
-fly secrets set HOUSEHOLD_PASSCODE='…' SESSION_SECRET="$(openssl rand -hex 32)"
+fly secrets set HOUSEHOLD_PASSCODE='at-least-8-chars' SESSION_SECRET="$(openssl rand -hex 32)"
 # optional daily digest at 07:00
 fly secrets set RESEND_API_KEY='…' DIGEST_FROM='TodoTwo <todo@yourdomain>' APP_URL='https://<app>.fly.dev'
 fly deploy

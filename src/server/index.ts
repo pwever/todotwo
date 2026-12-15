@@ -13,6 +13,10 @@ if (!passcode || !secret) {
   console.error('HOUSEHOLD_PASSCODE and SESSION_SECRET must be set.');
   process.exit(1);
 }
+if (passcode.length < 8) {
+  console.error('HOUSEHOLD_PASSCODE must be at least 8 characters: the list is on the public internet.');
+  process.exit(1);
+}
 const tz = env.TZ_HOUSEHOLD || DEFAULT_TZ;
 const db = openDb(env.DB_PATH || './data/todotwo.db');
 const here = dirname(fileURLToPath(import.meta.url));

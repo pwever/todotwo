@@ -1,6 +1,7 @@
 export type TokenKind = 'date' | 'recur' | 'tag' | 'person';
 export type Token = { kind: TokenKind; start: number; end: number; text: string };
-export type RecurRule = { freq: 'day' | 'week' | 'month'; interval: number; byWeekday?: number[] };
+/** `at` is the series' local time of day and `monthDay` its day of month, so a postpone moves only one occurrence. */
+export type RecurRule = { freq: 'day' | 'week' | 'month'; interval: number; byWeekday?: number[]; at?: [number, number]; monthDay?: number };
 export type Parsed = {
   title: string;
   dueAt: string | null;

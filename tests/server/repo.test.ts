@@ -109,3 +109,40 @@ describe('giving a date', () => {
     expect(repo.postponeTask(db, task.id, new Date('2026-12-17T17:00:00Z'))!.postponeCount).toBe(1);
   });
 });
+
+describe('review fixes', () => {
+  it('editing the title after a postpone keeps the postponed date', () => {
+    const { task } = repo.createTask(db, 'Call mom tomorrow', now, tz);
+    repo.postponeTask(db, task.id, new Date('2026-12-21T17:00:00Z'));
+    const later = new Date('2026-12-16T23:00:00Z');
+    const t = repo.updateTask(db, task.id, 'Call mum tomorrow', later, tz)!;
+    expect(t.title).toBe('Call mum');
+    expect(t.dueAt).toBe('2026-12-21T17:00:00.000Z');
+    const t2 = repo.updateTask(db, task.id, 'Call mum friday 3pm', later, tz)!;
+    expect(t2.dueAt).toBe('2026-12-18T23:00:00.000Z');
+  });
+
+  it('postponing one occurrence keeps the series time', () => {
+    const { task } = repo.createTask(db, 'Vitamins every day 8am', now, tz); // Tue Dec 15 8:00
+    repo.postponeTask(db, task.id, new Date('2026-12-16T04:00:00Z')); // tonight-ish: Dec 15 8 PM local
+    repo.completeTask(db, task.id, new Date('2026-12-16T04:05:00Z'), tz);
+    const next = listView(db, 'now', { now: new Date('2026-12-16T04:05:00Z'), tz });
+    expect(next.map((t) => t.dueAt)).toEqual(['2026-12-16T16:00:00.000Z']); // Wed 8 AM local
+  });
+
+  it('weekly postponed to the weekend comes back on its weekday and time', () => {
+    const { task } = repo.createTask(db, 'Bins every Fri 9am', now, tz); // Fri Dec 18 9:00
+    repo.postponeTask(db, task.id, new Date('2026-12-19T18:00:00Z')); // Sat 10 AM
+    repo.completeTask(db, task.id, new Date('2026-12-19T19:00:00Z'), tz);
+    expect(listView(db, 'upcoming', { now: new Date('2026-12-19T19:00:00Z'), tz }).map((t) => t.dueAt)).toEqual(['2026-12-25T17:00:00.000Z']);
+  });
+
+  it('completing a long-overdue recurring task skips to the next future slot', () => {
+    const { task } = repo.createTask(db, 'Trash every Tue 7am', now, tz);
+    repo.postponeTask(db, task.id, new Date('2026-11-03T15:00:00Z'));
+    const late = new Date('2026-12-15T20:00:00Z'); // Tue noon local
+    repo.completeTask(db, task.id, late, tz);
+    expect(listView(db, 'now', { now: late, tz })).toHaveLength(0);
+    expect(listView(db, 'upcoming', { now: late, tz }).map((t) => t.dueAt)).toEqual(['2026-12-22T15:00:00.000Z']);
+  });
+});

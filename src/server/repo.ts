@@ -1,7 +1,7 @@
 import type { DB } from './db';
 import type { Person, Tag, Task, RecurRule } from '../shared/types';
 import { parseEntry } from '../shared/parse';
-import { nextOccurrence } from '../shared/recur';
+import { nextSlotAfter } from '../shared/recur';
 
 export const TAG_PALETTE: [string, string][] = [
   ['#E8EEF9', '#2A4A8C'], ['#F6E7EC', '#8A2C4A'], ['#EDEBE4', '#55524A'],
@@ -100,7 +100,11 @@ export function updateTask(db: DB, id: number, input: string, now: Date, tz: str
   const p = parseEntry(input, now, tz);
   if (!p.title) throw new EmptyTitleError();
   const person = p.assignee ? findPerson(db, p.assignee) : null;
-  const hasDate = p.tokens.some((t) => t.kind === 'date' || t.kind === 'recur');
+  // Only re-date when the date words themselves changed: the stored raw text still says
+  // "tomorrow" after a postpone, and re-reading it days later would silently move the task.
+  const dateWords = (tokens: typeof p.tokens) =>
+    tokens.filter((t) => t.kind === 'date' || t.kind === 'recur').map((t) => t.text.toLowerCase().trim()).join('|');
+  const hasDate = dateWords(p.tokens) !== '' && dateWords(p.tokens) !== dateWords(parseEntry(existing.rawInput, now, tz).tokens);
   db.transaction(() => {
     db.prepare(`UPDATE tasks SET title = ?, raw_input = ?, due_at = ?, all_day = ?, recur_rule = ?, assignee_id = ?, updated_at = ? WHERE id = ?`).run(
       p.title, input,
@@ -120,10 +124,10 @@ export function setAssignee(db: DB, id: number, personId: number | null): Task |
   return r.changes ? getTask(db, id) : null;
 }
 
-export function postponeTask(db: DB, id: number, to: Date | null): Task | null {
+export function postponeTask(db: DB, id: number, to: Date | null, allDay = false): Task | null {
   const r = db
-    .prepare('UPDATE tasks SET due_at = ?, all_day = 0, postpone_count = postpone_count + (CASE WHEN due_at IS NULL THEN 0 ELSE 1 END), updated_at = ? WHERE id = ? AND done_at IS NULL')
-    .run(to ? to.toISOString() : null, new Date().toISOString(), id);
+    .prepare('UPDATE tasks SET due_at = ?, all_day = ?, postpone_count = postpone_count + (CASE WHEN due_at IS NULL THEN 0 ELSE 1 END), updated_at = ? WHERE id = ? AND done_at IS NULL')
+    .run(to ? to.toISOString() : null, allDay && to ? 1 : 0, new Date().toISOString(), id);
   return r.changes ? getTask(db, id) : null;
 }
 
@@ -134,7 +138,9 @@ export function completeTask(db: DB, id: number, now: Date, tz: string): Task | 
   db.transaction(() => {
     db.prepare('UPDATE tasks SET done_at = ?, updated_at = ? WHERE id = ?').run(now.toISOString(), now.toISOString(), id);
     if (t.recur && t.dueAt) {
-      const next = nextOccurrence(t.recur, new Date(t.dueAt), tz).toISOString();
+      const due = new Date(t.dueAt);
+      const after = due.getTime() > now.getTime() ? due : now;
+      const next = nextSlotAfter(t.recur, due, after, tz).toISOString();
       const ts = now.toISOString();
       const nid = Number(
         db.prepare(`INSERT INTO tasks (title, raw_input, due_at, all_day, recur_rule, assignee_id, spawned_from, created_at, updated_at)

@@ -63,3 +63,43 @@ export function firstOccurrence(rule: RecurRule, now: Date, h: number, mi: numbe
   }
   return d;
 }
+
+/** Adds the series anchors (time of day, weekday, day of month) taken from its first occurrence. */
+export function anchorRule(rule: RecurRule, first: Date, tz: string): RecurRule {
+  const p = localParts(first, tz);
+  const out: RecurRule = { ...rule, at: [p.h, p.mi] };
+  if (rule.freq === 'week' && !rule.byWeekday) out.byWeekday = [p.wd];
+  if (rule.freq === 'month') out.monthDay = p.d;
+  return out;
+}
+
+/**
+ * The next slot of the series strictly after `after`, using the rule's anchors rather
+ * than the (possibly postponed) due time. `due` is the occurrence being completed.
+ */
+export function nextSlotAfter(rule: RecurRule, due: Date, after: Date, tz: string): Date {
+  const dp = localParts(due, tz);
+  const [h, m] = rule.at ?? [dp.h, dp.mi];
+  if (rule.interval > 1) {
+    let d = atLocal(dp.y, dp.mo, dp.d, h, m, tz);
+    for (let i = 0; i < 2000 && d.getTime() <= after.getTime(); i++) d = nextOccurrence(rule, d, tz);
+    return d;
+  }
+  const ap = localParts(after, tz);
+  if (rule.freq === 'month') {
+    const md = rule.monthDay ?? dp.d;
+    for (let i = 0; i < 24; i++) {
+      const mo0 = ap.mo - 1 + i;
+      const y = ap.y + Math.floor(mo0 / 12);
+      const mo = (mo0 % 12) + 1;
+      const t = atLocal(y, mo, Math.min(md, daysInMonth(y, mo)), h, m, tz);
+      if (t.getTime() > after.getTime()) return t;
+    }
+  }
+  const wds = rule.byWeekday ?? (rule.freq === 'week' ? [dp.wd] : null);
+  for (let i = 0; i < 400; i++) {
+    const t = atLocal(ap.y, ap.mo, ap.d + i, h, m, tz);
+    if (t.getTime() > after.getTime() && (!wds || wds.includes(localParts(t, tz).wd))) return t;
+  }
+  return nextOccurrence(rule, after, tz);
+}
