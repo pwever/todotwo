@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { openDb } from './db';
 import { createApp } from './app';
 import { DEFAULT_TZ } from '../shared/defaults';
+import { scheduleDigest } from './digest';
 
 const env = process.env;
 const passcode = env.HOUSEHOLD_PASSCODE;
@@ -20,5 +21,7 @@ const staticRoot = env.STATIC_ROOT || resolve(here, '../web');
 const app = createApp(db, { passcode, secret, tz, staticRoot, secureCookie: env.NODE_ENV === 'production' });
 const port = Number(env.PORT || 8080);
 serve({ fetch: app.fetch, port }, () => console.log(`TodoTwo listening on :${port} (tz ${tz})`));
+
+scheduleDigest(db, { tz, apiKey: env.RESEND_API_KEY, from: env.DIGEST_FROM, digestTo: env.DIGEST_TO, appUrl: env.APP_URL });
 
 export { db, tz };
