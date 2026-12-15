@@ -15,7 +15,7 @@ if (!passcode || !secret) {
 const tz = env.TZ_HOUSEHOLD || DEFAULT_TZ;
 const db = openDb(env.DB_PATH || './data/todotwo.db');
 const here = dirname(fileURLToPath(import.meta.url));
-const staticRoot = env.STATIC_ROOT || resolve(here, '../../../web');
+const staticRoot = env.STATIC_ROOT || resolve(here, '../web');
 
 const app = createApp(db, { passcode, secret, tz, staticRoot, secureCookie: env.NODE_ENV === 'production' });
 const port = Number(env.PORT || 8080);
